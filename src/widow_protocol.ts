@@ -160,34 +160,36 @@ export async function runWidowProtocol() {
     // Publish a completion record on every successful run. Individual extraction
     // records may also be published by the save_objects_to_dataset agent action.
     const actorEnv = Actor.getEnv();
-    await Actor.pushData({
-        eventType: 'agent.run.completed',
-        actorRunId: actorEnv.actorRunId,
-        actorId: actorEnv.actorId,
-        startUrl: startUrl || null,
-        result,
-        costUSD: costs.usd,
-        completedAt: new Date().toISOString(),
-    });
-    log.info('Agent completion record published to the default Apify dataset.');
-
-    // Wait for 3 seconds to see the final page in live view.
-    await sleep(3000);
-
-    // Clean up
-    await server.destroy();
-    await recorder.stop();
-    await browser.close();
-
-    // Save recording to key-value store
     try {
-        // TODO: Use stream to upload !!!
-        const store = await Actor.openKeyValueStore();
-        const recordingBuffer = await readFile(RECORDING_PATH);
-        await store.setValue('recording.mp4', recordingBuffer, { contentType: 'video/mp4' });
-        log.info(`Recording finished, you can see it or download it in on ${store.getPublicUrl(RECORDING_PATH)}`);
-    } catch (err) {
-        log.error('Error while saving recording to key-value store', { err });
+        await Actor.pushData({
+            eventType: 'agent.run.completed',
+            actorRunId: actorEnv.actorRunId,
+            actorId: actorEnv.actorId,
+            startUrl: startUrl || null,
+            result,
+            costUSD: costs.usd,
+            completedAt: new Date().toISOString(),
+        });
+        log.info('Agent completion record published to the default Apify dataset.');
+
+        // Wait for 3 seconds to see the final page in live view.
+        await sleep(3000);
+    } finally {
+        // Clean up
+        await server.destroy();
+        await recorder.stop();
+        await browser.close();
+
+        // Save recording to key-value store
+        try {
+            // TODO: Use stream to upload !!!
+            const store = await Actor.openKeyValueStore();
+            const recordingBuffer = await readFile(RECORDING_PATH);
+            await store.setValue('recording.mp4', recordingBuffer, { contentType: 'video/mp4' });
+            log.info(`Recording finished, you can see it or download it in on ${store.getPublicUrl(RECORDING_PATH)}`);
+        } catch (err) {
+            log.error('Error while saving recording to key-value store', { err });
+        }
     }
 
     log.info('Actor finished');
